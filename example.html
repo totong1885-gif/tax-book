@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부가세 계산 예제</title>
+<style>
+  body { font-family: system-ui, "Malgun Gothic", sans-serif; max-width: 420px; margin: 24px auto; padding: 0 16px; }
+  label { display: block; margin: 12px 0; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 10px; margin-top: 4px; }
+  #out { margin-top: 16px; padding: 16px; border-radius: 12px; background: #1F6F5C; color: #fff; font-size: 22px; font-weight: 700; }
+  small { display: block; font-weight: 400; color: #666; }
+</style>
+</head>
+<body>
+  <h1>부가세 계산 (일반과세자)</h1>
+  <label>매출 합계 (부가세 포함)<input id="sales" inputmode="numeric" value="5,500,000"></label>
+  <label>매입 합계 (부가세 포함, 증빙 있는 것)<input id="buy" inputmode="numeric" value="2,200,000"></label>
+  <div id="out"></div>
+  <small>(매출 − 매입) × 10/110 · 참고용 추정</small>
+<script>
+  const num = (id) => Number(document.getElementById(id).value.replace(/[^\d]/g, '')) || 0;
+  const vat = (total) => Math.round(total / 11); // 부가세 포함 금액 속 부가세
+  function calc() {
+    const tax = vat(num('sales')) - vat(num('buy'));
+    document.getElementById('out').textContent =
+      `${tax >= 0 ? '낼 부가세' : '돌려받을 부가세'}: ${Math.abs(tax).toLocaleString('ko-KR')}원`;
+  }
+  document.querySelectorAll('input').forEach((el) => el.addEventListener('input', () => {
+    const n = el.value.replace(/[^\d]/g, '');
+    el.value = n ? Number(n).toLocaleString('ko-KR') : '';
+    calc();
+  }));
+  calc();
+</script>
+</body>
+</html>
