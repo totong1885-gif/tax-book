@@ -167,3 +167,32 @@ export function calcVatSimple(i) {
     payable: decided - prepaid, overThreshold: salesTotal >= RULES.simpleThreshold, cardRule: rule,
   };
 }
+
+// ---------- 원천세 ----------
+// 근로소득(상용)은 간이세액표가 커서 계산하지 않고 세액을 직접 받는다.
+export const WITHHOLD_TYPES = {
+  wage: { label: '근로소득 (직원 급여)', note: '간이세액표 세액 직접 입력' },
+  daily: { label: '일용근로 (알바 일당)', note: '(일당−15만)×6%×45%, 하루 1천 원 미만 면제' },
+  biz: { label: '사업소득 (프리랜서 3.3%)', note: '소득세 3% + 지방 0.3%' },
+  other: { label: '기타소득 (강연료 등 8.8%)', note: '필요경비 60%, 12만 5천 원 이하 면제' },
+};
+const cut10 = (n) => Math.floor(Math.max(0, n) / 10) * 10; // 원천징수세액 10원 미만 버림
+
+/**
+ * 한 사람 원천세. p: { type, amount(지급액), days(일용 일수), dayPay(일용 일당), tax(근로 직접 입력 소득세) }
+ * @returns {{paid, incomeTax, localTax, total}}
+ */
+export function calcWithholding(p) {
+  let paid = won(p.amount);
+  let incomeTax = 0;
+  if (p.type === 'wage') incomeTax = cut10(won(p.tax));
+  else if (p.type === 'daily') {
+    const days = Math.max(1, won(p.days));
+    const perDay = Math.floor(Math.max(0, won(p.dayPay) - 150_000) * 0.06 * 0.45);
+    incomeTax = perDay < 1_000 ? 0 : cut10(perDay) * days;
+    paid = won(p.dayPay) * days;
+  } else if (p.type === 'biz') incomeTax = cut10(paid * 0.03);
+  else if (p.type === 'other') incomeTax = paid * 0.4 <= 50_000 ? 0 : cut10(paid * 0.4 * 0.2);
+  const localTax = cut10(incomeTax * RULES.localRate);
+  return { paid, incomeTax, localTax, total: incomeTax + localTax };
+}

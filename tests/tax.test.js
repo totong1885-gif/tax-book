@@ -81,3 +81,16 @@ test('간이과세자: 업종 부가가치율, 4,800만 미만 납부면제, 환
   assert.equal(big.decided, 0);
   assert.ok(big.creditCut > 0);
 });
+
+test('원천세: 3.3%, 8.8%, 일용 2.7%, 소액·과세최저한', async () => {
+  const { calcWithholding } = await import('../js/tax.js');
+  assert.deepEqual(calcWithholding({ type: 'biz', amount: 1_000_000 }), { paid: 1_000_000, incomeTax: 30_000, localTax: 3_000, total: 33_000 });
+  assert.equal(calcWithholding({ type: 'other', amount: 1_000_000 }).total, 88_000);
+  assert.equal(calcWithholding({ type: 'other', amount: 125_000 }).total, 0);
+  const d = calcWithholding({ type: 'daily', dayPay: 200_000, days: 5 }); // 일 1,350원 → ×5
+  assert.equal(d.paid, 1_000_000);
+  assert.equal(d.incomeTax, 6_750);
+  assert.equal(d.localTax, 670); // 10원 미만 버림
+  assert.equal(calcWithholding({ type: 'daily', dayPay: 180_000, days: 3 }).incomeTax, 0); // 일 810원 → 면제
+  assert.equal(calcWithholding({ type: 'wage', amount: 3_000_000, tax: 74_356 }).incomeTax, 74_350);
+});
