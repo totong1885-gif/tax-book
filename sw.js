@@ -1,11 +1,12 @@
 // 서비스워커: 앱 파일만 캐시해서 오프라인에서도 열리게 한다. 자료는 IndexedDB에 있고 서버로 가지 않는다.
 // 앱 파일을 고치면 VERSION을 올려야 휴대폰에 새 버전이 반영된다.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `taxbook-${VERSION}`;
 const ASSETS = [
   './',
   './index.html',
   './notice.html',
+  './income-notice.html',
   './example.html',
   './manifest.webmanifest',
   './css/app.css',
