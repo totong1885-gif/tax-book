@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부가세 예상세액 안내문</title>
+<style>
+  body { font-family: system-ui, "Malgun Gothic", sans-serif; max-width: 520px; margin: 20px auto; padding: 0 16px; color: #111; }
+  h1 { font-size: 22px; }
+  fieldset { border: 1px solid #ccc; border-radius: 12px; margin: 12px 0; }
+  legend { font-weight: 700; }
+  label { display: block; margin: 8px 0; font-weight: 600; }
+  input, select { width: 100%; box-sizing: border-box; font-size: 17px; padding: 8px; margin-top: 2px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  label.chk { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  label.chk input { width: auto; }
+  pre { white-space: pre-wrap; background: #F3F7F5; border: 2px solid #1F6F5C; border-radius: 12px; padding: 14px; font: 16px/1.5 system-ui, "Malgun Gothic", sans-serif; }
+  button { width: 100%; font-size: 18px; font-weight: 700; padding: 14px; border: 0; border-radius: 12px; background: #1F6F5C; color: #fff; }
+  small { color: #666; font-weight: 400; }
+</style>
+</head>
+<body>
+<h1>부가세 예상세액 안내문</h1>
+<p><small>홈택스 조회 합계를 넣으면 고객에게 보낼 안내문이 만들어집니다. 입력값은 저장되지 않으며 이 화면 밖으로 나가지 않습니다.</small></p>
+
+<fieldset><legend>기본</legend>
+  <div class="two">
+    <label>고객 상호<input id="client" placeholder="예: 행복분식"></label>
+    <label>사무소 이름<input id="office" placeholder="예: ○○세무회계"></label>
+  </div>
+  <div class="two">
+    <label>과세유형<select id="type"><option value="general">일반과세자</option><option value="simple">간이과세자</option></select></label>
+    <label>연도<input id="year" inputmode="numeric"></label>
+  </div>
+  <label id="halfBox">기간<select id="half"><option value="h1">1기 (1~6월) · 7월 25일 신고</option><option value="h2">2기 (7~12월) · 다음 해 1월 25일 신고</option></select></label>
+  <label id="indBox" hidden>업종 (부가가치율)<select id="industry"></select></label>
+</fieldset>
+
+<fieldset><legend>매출 (부가세 포함)</legend>
+  <label>세금계산서 발행<input data-m id="sTax"></label>
+  <label>카드·현금영수증·간편결제<input data-m id="sCard"></label>
+  <label>기타 현금매출<input data-m id="sCash"></label>
+</fieldset>
+
+<fieldset><legend>매입 (부가세 포함, 공제 가능분)</legend>
+  <label>세금계산서 수취<input data-m id="pTax"></label>
+  <label>사업용 카드·현금영수증<input data-m id="pCard"></label>
+  <label>예정고지로 이미 낸 세액 <small>(없으면 0)</small><input data-m id="prepaid"></label>
+</fieldset>
+
+<fieldset><legend>고객에게 요청할 서류</legend>
+  <label class="chk"><input type="checkbox" data-doc="종이 세금계산서·계산서" checked> 종이 세금계산서·계산서</label>
+  <label class="chk"><input type="checkbox" data-doc="홈택스 미등록 사업용 카드 사용내역" checked> 미등록 사업용 카드 사용내역</label>
+  <label class="chk"><input type="checkbox" data-doc="현금매출 내역(장부·메모)"> 현금매출 내역</label>
+  <label class="chk"><input type="checkbox" data-doc="배달앱·오픈마켓 정산내역"> 배달앱·오픈마켓 정산내역</label>
+  <label class="chk"><input type="checkbox" data-doc="임대차계약서(변경 시)"> 임대차계약서(변경 시)</label>
+</fieldset>
+
+<pre id="out"></pre>
+<button id="copy">📋 안내문 복사 (카톡에 붙여넣기)</button>
+
+<script type="module">
+import { calcVatGeneral, calcVatSimple, RULES } from './js/tax.js';
+import { shiftToBusinessDay } from './js/schedule.js';
+
+const $ = (id) => document.getElementById(id);
+const num = (id) => Number(($(id).value || '').replace(/[^\d]/g, '')) || 0;
+const won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
+const today = new Date();
+$('year').value = today.getMonth() < 6 ? today.getFullYear() - 1 : today.getFullYear();
+$('half').value = today.getMonth() < 6 ? 'h2' : 'h1';
+$('industry').innerHTML = Object.entries(RULES.industries).map(([k, v]) => `<option value="${k}" ${k === 'retail' ? 'selected' : ''}>${v.label} ${Math.round(v.rate * 100)}%</option>`).join('');
+
+function dueDate(type, year, half) {
+  const d = type === 'general' && half === 'h1' ? shiftToBusinessDay(year, 7, 25) : shiftToBusinessDay(year + 1, 1, 25);
+  const [, m, day] = d.split('-').map(Number);
+  return `${m}월 ${day}일`;
+}
+
+function build() {
+  const type = $('type').value;
+  const general = type === 'general';
+  $('halfBox').hidden = !general;
+  $('indBox').hidden = general;
+  const year = Number($('year').value) || today.getFullYear();
+  const half = $('half').value;
+  const salesTotal = num('sTax') + num('sCard') + num('sCash');
+  const purchaseTotal = num('pTax') + num('pCard');
+  const input = { year, salesTotal, cardSales: num('sCard'), purchaseTotal, prepaid: num('prepaid'), eFile: true, industry: $('industry').value };
+  const r = general ? calcVatGeneral(input) : calcVatSimple(input);
+  const period = general ? `${year}년 ${half === 'h1' ? '1기(1~6월)' : '2기(7~12월)'}` : `${year}년(1~12월)`;
+  const client = $('client').value.trim() || '대표';
+  const office = $('office').value.trim();
+
+  let result;
+  if (!general && r.exempt) result = `▶ 연 매출 4,800만 원 미만으로 납부 면제 예상입니다.\n  (낼 세금은 없지만 신고는 해야 합니다)`;
+  else if (r.payable < 0) result = `▶ 환급 예상액: 약 ${won(-r.payable)}`;
+  else result = `▶ 예상 납부세액: 약 ${won(r.payable)}`;
+
+  const lines = [
+    `[${period} 부가가치세 예상세액 안내]`,
+    '',
+    `${client}님, 안녕하세요.${office ? ` ${office}입니다.` : ''}`,
+    `홈택스 조회 자료 기준 이번 부가세 예상 금액을 안내드립니다.`,
+    '',
+    `· 매출 합계: ${won(salesTotal)}`,
+    `· 공제 매입 합계: ${won(purchaseTotal)}`,
+    result,
+    '',
+    `· 신고·납부 기한: ${dueDate(type, year, half)}까지`,
+  ];
+  const docs = [...document.querySelectorAll('[data-doc]:checked')].map((c) => c.dataset.doc);
+  if (docs.length) lines.push('', '아래 자료가 있으시면 신고 전까지 보내 주세요.', ...docs.map((d) => `  - ${d}`));
+  lines.push('', '※ 추가 자료에 따라 최종 세액은 달라질 수 있습니다.');
+  if (r.cardRule && !r.cardRule.confirmed && num('sCard')) lines.push('※ 카드매출 세액공제율은 법 개정 확정 전 기준으로 계산했습니다.');
+  $('out').textContent = lines.join('\n');
+}
+
+document.querySelectorAll('[data-m]').forEach((el) => {
+  el.inputMode = 'numeric';
+  el.placeholder = '0';
+  el.addEventListener('input', () => {
+    const n = el.value.replace(/[^\d]/g, '');
+    el.value = n ? Number(n).toLocaleString('ko-KR') : '';
+  });
+});
+document.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', build));
+document.querySelectorAll('select, [type=checkbox]').forEach((el) => el.addEventListener('change', build));
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('out').textContent); $('copy').textContent = '✅ 복사했습니다'; }
+  catch { $('copy').textContent = '복사 실패 — 안내문을 길게 눌러 복사하세요'; }
+  setTimeout(() => { $('copy').textContent = '📋 안내문 복사 (카톡에 붙여넣기)'; }, 2000);
+});
+build();
+</script>
+</body>
+</html>
