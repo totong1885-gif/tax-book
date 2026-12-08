@@ -1,0 +1,6 @@
+{
+  "name": "tax-book",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/tax.test.js tests/csv.test.js tests/ledger.test.js tests/schedule.test.js" }
+}
